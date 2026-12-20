@@ -50,6 +50,9 @@ test("metadata ADC resolves a project and token through omo's loader", async () 
 			HTTPS_PROXY: "",
 			ALL_PROXY: "",
 			NO_PROXY: "127.0.0.1",
+			// On macOS, keep a developer's keychain key from answering before the
+			// metadata server.
+			PI_VERTEX_KEYCHAIN_SERVICE: "pi-vertex-anthropic-integration-absent",
 		};
 		for (const key of [
 			"GOOGLE_APPLICATION_CREDENTIALS",

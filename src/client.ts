@@ -1,6 +1,7 @@
 import type { AnthropicVertex } from "@anthropic-ai/vertex-sdk";
 import type { AuthClient, GoogleAuth } from "google-auth-library";
 import { googleAuthClientOptions } from "./auth-transport.ts";
+import { type CredentialSource, resolveCredentialSource } from "./credentials.ts";
 
 // AnthropicVertex clients, one per project and region.
 //
@@ -54,11 +55,13 @@ const clientCache = new Map<string, AnthropicVertex>();
 function reloadingAuthClient(
 	GoogleAuthClass: typeof GoogleAuth,
 	clientOptions: Awaited<ReturnType<typeof googleAuthClientOptions>>,
+	credentialSource: CredentialSource,
 ): AuthClient {
 	const newGoogleAuth = () =>
 		new GoogleAuthClass({
 			scopes: "https://www.googleapis.com/auth/cloud-platform",
 			clientOptions,
+			...credentialSource.authOptions,
 		});
 	let auth = newGoogleAuth();
 	return {
@@ -81,10 +84,15 @@ export async function getVertexClient(projectId: string, region: string): Promis
 	if (cached) return cached;
 	const { AnthropicVertex, GoogleAuth } = await loadSdks();
 	const clientOptions = await googleAuthClientOptions();
+	const credentialSource = await resolveCredentialSource();
 	// Another request may have built it while the SDKs loaded.
 	let client = clientCache.get(key);
 	if (!client) {
-		client = new AnthropicVertex({ projectId, region, authClient: reloadingAuthClient(GoogleAuth, clientOptions) });
+		client = new AnthropicVertex({
+			projectId,
+			region,
+			authClient: reloadingAuthClient(GoogleAuth, clientOptions, credentialSource),
+		});
 		clientCache.set(key, client);
 	}
 	return client;

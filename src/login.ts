@@ -1,6 +1,7 @@
 import type { OAuthCredentials, OAuthLoginCallbacks } from "@earendil-works/pi-ai/compat";
 import { googleAuthClientOptions } from "./auth-transport.ts";
 import { resetVertexClients } from "./client.ts";
+import { type CredentialSource, resolveCredentialSource } from "./credentials.ts";
 import {
 	ADC_DOCS_URL,
 	DEFAULT_REGION,
@@ -42,14 +43,16 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal | undefined): Pro
 	});
 }
 
-async function probeAdcProject(): Promise<string> {
+async function probeAdcProject(): Promise<{ projectId: string; source: CredentialSource }> {
 	// Loaded on demand, like the Vertex client's SDKs (see client.ts), so a pi
 	// start doesn't pay the cost.
 	const authModule = await import("google-auth-library");
 	const GoogleAuth = ("default" in authModule ? authModule.default : authModule).GoogleAuth;
+	const source = await resolveCredentialSource();
 	const auth = new GoogleAuth({
 		scopes: ["https://www.googleapis.com/auth/cloud-platform"],
 		clientOptions: await googleAuthClientOptions(),
+		...source.authOptions,
 	});
 
 	// Throws if no credential source works.
@@ -59,8 +62,14 @@ async function probeAdcProject(): Promise<string> {
 	// what google-auth-library would auto-detect), then fall back to the SDK's
 	// auto-detection so workload-identity / metadata-server setups work even
 	// when both env vars and the ADC file are empty. Deliberately does NOT
-	// consult the stored credential — we're about to overwrite it.
-	const projectId = projectFromEnv() || projectFromAdcFile() || (await auth.getProjectId().catch(() => undefined));
+	// consult the stored credential — we're about to overwrite it. A keychain
+	// key's own project comes before the ADC file, which may belong to a
+	// different (user) account.
+	const projectId =
+		projectFromEnv() ||
+		source.authOptions.projectId ||
+		projectFromAdcFile() ||
+		(await auth.getProjectId().catch(() => undefined));
 	if (!projectId) {
 		throw new Error(
 			"ADC credentials work but no GCP project could be determined. Set " +
@@ -69,7 +78,7 @@ async function probeAdcProject(): Promise<string> {
 		);
 	}
 
-	return projectId;
+	return { projectId, source };
 }
 
 /**
@@ -117,7 +126,9 @@ export async function loginAdc(callbacks: OAuthLoginCallbacks): Promise<OAuthCre
 
 	let projectId: string;
 	try {
-		projectId = await abortable(probeAdcProject(), callbacks.signal);
+		const probed = await abortable(probeAdcProject(), callbacks.signal);
+		projectId = probed.projectId;
+		callbacks.onProgress?.(`Credentials from ${probed.source.source}.`);
 	} catch (err) {
 		if (callbacks.signal?.aborted) throw err;
 		const reason = err instanceof Error ? err.message : String(err);
@@ -126,6 +137,8 @@ export async function loginAdc(callbacks: OAuthLoginCallbacks): Promise<OAuthCre
 				`Set up credentials with one of:\n` +
 				`  • gcloud auth application-default login   (interactive user creds)\n` +
 				`  • export GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json   (service account)\n` +
+				`  • macOS: store the service account key JSON in the login keychain\n` +
+				`    (security add-generic-password -U -s pi-vertex-anthropic -a mtm-genai-dev -w)\n` +
 				`  • Run on GCE/GKE with attached workload identity\n\n` +
 				`Docs: ${ADC_DOCS_URL}`,
 		);
@@ -156,7 +169,7 @@ export async function refreshAdc(credentials: OAuthCredentials, signal?: AbortSi
 	// region choice from the existing credential — refreshes should never
 	// silently re-prompt or reset the region. pi passes an abort signal (pi
 	// 0.84+ requires refreshToken to honor it).
-	const projectId = await abortable(probeAdcProject(), signal);
+	const { projectId } = await abortable(probeAdcProject(), signal);
 	const storedRegion = typeof credentials.region === "string" ? credentials.region : undefined;
 	const region = storedRegion && REGION_RE.test(storedRegion) ? storedRegion : DEFAULT_REGION;
 	// Drop the Vertex clients so the next request reads ADC again, even in a
