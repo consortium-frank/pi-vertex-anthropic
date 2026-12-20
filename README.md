@@ -149,9 +149,9 @@ The extension reads (in order):
 
 | Setting | Sources |
 |---|---|
-| Project ID | `ANTHROPIC_VERTEX_PROJECT_ID` → `GOOGLE_CLOUD_PROJECT` → `GCLOUD_PROJECT` → `quota_project_id` field of `~/.config/gcloud/application_default_credentials.json` → `google-auth-library`'s `auth.getProjectId()` |
+| Project ID | `ANTHROPIC_VERTEX_PROJECT_ID` → `GOOGLE_CLOUD_PROJECT` → `GCLOUD_PROJECT` → `project_id` of the keychain key (when that is the credential source) → `quota_project_id` field of `~/.config/gcloud/application_default_credentials.json` → `google-auth-library`'s `auth.getProjectId()` |
 | Region | `GOOGLE_CLOUD_LOCATION` → `CLOUD_ML_REGION` → interactive picker at `/login` → `"global"` |
-| Credentials | Sources resolved by `new GoogleAuth().getClient()` — `GOOGLE_APPLICATION_CREDENTIALS`, ADC file, GCE/GKE metadata server, Workload Identity |
+| Credentials | 1. `GOOGLE_APPLICATION_CREDENTIALS`, when it names an existing file → 2. on macOS, a service account key in the login keychain (see below) → 3. the other ADC sources resolved by `new GoogleAuth().getClient()` — ADC file, GCE/GKE metadata server, Workload Identity |
 
 At request time, the environment variables come first, then the project and region that `/login` stored, then the ADC file. So you can change the project or region with an environment variable, without a new `/login`.
 
@@ -171,6 +171,16 @@ export GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 export ANTHROPIC_VERTEX_PROJECT_ID=my-gcp-project
 export GOOGLE_CLOUD_LOCATION=global
 ```
+
+### Service account key in the macOS keychain
+
+On macOS the extension can read a service account key from the login keychain instead of a file on disk. Store the key JSON as a generic password (the `-w` flag with no value prompts for it; paste the JSON on one line):
+
+```bash
+security add-generic-password -U -s pi-vertex-anthropic -a mtm-genai-dev -w
+```
+
+The extension uses it when `GOOGLE_APPLICATION_CREDENTIALS` is unset or names a file that doesn't exist, so a stale export left in a shell profile after you delete the key file doesn't block it. `PI_VERTEX_KEYCHAIN_SERVICE` and `PI_VERTEX_KEYCHAIN_ACCOUNT` override the item's service (default `pi-vertex-anthropic`) and account (default `mtm-genai-dev`). The keychain is read once per process; restart pi after you replace the item. When there's no item, `security` fails, or the value isn't a key JSON, the extension falls back to default ADC. `/login` reports which source it used; set `PI_VERTEX_DEBUG=1` to have the extension print it to stderr (`env key file`, `keychain` or `default ADC`, with the reason a keychain read was skipped).
 
 If you want to avoid setting `GOOGLE_CLOUD_PROJECT` globally (because it affects `gcloud`, Terraform, `bq`, and other tools), don't set it — the extension falls back to the ADC file or `ANTHROPIC_VERTEX_PROJECT_ID`.
 
@@ -316,6 +326,7 @@ The extension builds each request the way pi's built-in Anthropic provider does.
 - Model requests are sent to Google Cloud Vertex AI for the configured project and region.
 - No `gcloud auth print-access-token` subprocess is run per request.
 - If you use `GOOGLE_APPLICATION_CREDENTIALS`, the referenced service-account JSON file remains in its configured location; this extension only relies on Google ADC resolution to find it.
+- A service account key read from the macOS keychain is held in memory only: the extension never writes it to disk, never puts it in pi's auth storage, and never logs it.
 
 ## How it works
 

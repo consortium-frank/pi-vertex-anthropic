@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- On macOS, a service account key stored in the login keychain (generic password, service `pi-vertex-anthropic`, account `mtm-genai-dev`, overridable with `PI_VERTEX_KEYCHAIN_SERVICE` / `PI_VERTEX_KEYCHAIN_ACCOUNT`) is used when `GOOGLE_APPLICATION_CREDENTIALS` is unset or names a missing file. An existing key file still comes first, and default ADC is still the fallback. The keychain is read once per process and the key stays in memory only. `/login` reports the credential source, and `PI_VERTEX_DEBUG=1` prints it to stderr.
+
 ## 0.9.0 — 2026-10-08
 
 ### Added
