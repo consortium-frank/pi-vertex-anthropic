@@ -6,7 +6,9 @@ import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 // Cost, limits, thinking level maps, compat flags, and prompt cache lifetimes
 // follow pi-ai's built-in anthropic registry. test/registry.test.ts compares
 // every model with it and lists the deliberate differences, so a registry
-// change shows up when the pi-ai dev dependency moves.
+// change shows up when the pi-ai dev dependency moves. Opus 5.6 and Sonnet 5.6
+// are newer than that dependency, so their values come from Anthropic's model
+// pages, and the test pins them until the dependency lists both.
 //
 // pi-ai's Anthropic request builder sends the request shapes these flags turn
 // on. Ad-hoc requests to Vertex in this extension's project accepted them for
@@ -74,6 +76,18 @@ export const MODELS: ProviderModelConfig[] = [
 		promptCache: PROMPT_CACHE,
 	},
 	{
+		id: "claude-opus-5-6",
+		name: "Claude Opus 5.6 (Vertex)",
+		reasoning: true,
+		thinkingLevelMap: { off: null, minimal: null, xhigh: "xhigh", max: "max" },
+		input: ["text", "image"],
+		contextWindow: 1_000_000,
+		maxTokens: 128_000,
+		cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+		compat: { ...ADAPTIVE, ...NO_TEMPERATURE, ...MID_CONVERSATION, ...MID_CONVERSATION_EFFORT },
+		promptCache: PROMPT_CACHE,
+	},
+	{
 		// The registry allows temperature for this model, but Vertex rejects it.
 		id: "claude-sonnet-5",
 		name: "Claude Sonnet 5 (Vertex)",
@@ -95,6 +109,18 @@ export const MODELS: ProviderModelConfig[] = [
 		contextWindow: 1_000_000,
 		maxTokens: 128_000,
 		cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+		compat: { ...ADAPTIVE, ...NO_TEMPERATURE, ...MID_CONVERSATION, ...MID_CONVERSATION_EFFORT },
+		promptCache: PROMPT_CACHE,
+	},
+	{
+		id: "claude-sonnet-5-6",
+		name: "Claude Sonnet 5.6 (Vertex)",
+		reasoning: true,
+		thinkingLevelMap: { off: null, minimal: null, xhigh: "xhigh", max: "max" },
+		input: ["text", "image"],
+		contextWindow: 1_000_000,
+		maxTokens: 128_000,
+		cost: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
 		compat: { ...ADAPTIVE, ...NO_TEMPERATURE, ...MID_CONVERSATION, ...MID_CONVERSATION_EFFORT },
 		promptCache: PROMPT_CACHE,
 	},

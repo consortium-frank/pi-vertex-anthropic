@@ -11,7 +11,7 @@ describe("isAdaptiveThinkingModel", () => {
 	it("recognises every registered model except Haiku 4.5 as adaptive", () => {
 		// Vertex rejects budgeted thinking for the adaptive-only models with
 		// HTTP 400, so a model that loses the flag breaks every reasoning request.
-		expect(ADAPTIVE_MODELS).toHaveLength(10);
+		expect(ADAPTIVE_MODELS).toHaveLength(12);
 		for (const id of ADAPTIVE_MODELS) expect(isAdaptiveThinkingModel(registeredModel(id)), id).toBe(true);
 	});
 
@@ -45,8 +45,10 @@ describe("effortFor", () => {
 			"claude-opus-4-8",
 			"claude-opus-5",
 			"claude-opus-5-5",
+			"claude-opus-5-6",
 			"claude-sonnet-5",
 			"claude-sonnet-5-5",
+			"claude-sonnet-5-6",
 			"claude-fable-5",
 			"claude-fable-5-1",
 		]) {

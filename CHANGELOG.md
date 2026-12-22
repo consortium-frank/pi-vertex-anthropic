@@ -4,6 +4,7 @@
 
 ### Added
 
+- Claude Opus 5.6 (`claude-opus-5-6`, `$4` / `$20` per MTok) and Claude Sonnet 5.6 (`claude-sonnet-5-6`, `$2` / `$10`), both with a 1M context window, 128K output, and adaptive thinking up to `max`. Thinking is always on for both, so pi does not offer `off`. Cache reads cost 0.05× the input price. Vertex returns HTTP 403 for Opus 5.6 until data sharing is turned on for it in the project. The values come from Anthropic's model pages, because the pi-ai dev dependency's registry does not list these models yet; `test/registry.test.ts` pins them until it does.
 - On macOS, a service account key stored in the login keychain (generic password, service `pi-vertex-anthropic`, account `mtm-genai-dev`, overridable with `PI_VERTEX_KEYCHAIN_SERVICE` / `PI_VERTEX_KEYCHAIN_ACCOUNT`) is used when `GOOGLE_APPLICATION_CREDENTIALS` is unset or names a missing file. An existing key file still comes first, and default ADC is still the fallback. The keychain is read once per process and the key stays in memory only. `/login` reports the credential source, and `PI_VERTEX_DEBUG=1` prints it to stderr.
 
 ## 0.9.0 — 2026-10-08
