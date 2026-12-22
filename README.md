@@ -203,9 +203,11 @@ vertex-anthropic  claude-opus-4-7                        1M       128K     yes  
 vertex-anthropic  claude-opus-4-8                        1M       128K     yes       yes
 vertex-anthropic  claude-opus-5                          1M       128K     yes       yes
 vertex-anthropic  claude-opus-5-5                        1M       128K     yes       yes
+vertex-anthropic  claude-opus-5-6                        1M       128K     yes       yes
 vertex-anthropic  claude-sonnet-4-6                      1M       128K     yes       yes
 vertex-anthropic  claude-sonnet-5                        1M       128K     yes       yes
 vertex-anthropic  claude-sonnet-5-5                      1M       128K     yes       yes
+vertex-anthropic  claude-sonnet-5-6                      1M       128K     yes       yes
 ```
 
 Smoke test:
@@ -278,9 +280,11 @@ pi --provider vertex-anthropic --model claude-opus-4-7
 pi --provider vertex-anthropic --model claude-opus-4-8
 pi --provider vertex-anthropic --model claude-opus-5
 pi --provider vertex-anthropic --model claude-opus-5-5
+pi --provider vertex-anthropic --model claude-opus-5-6
 pi --provider vertex-anthropic --model claude-sonnet-4-6
 pi --provider vertex-anthropic --model claude-sonnet-5
 pi --provider vertex-anthropic --model claude-sonnet-5-5
+pi --provider vertex-anthropic --model claude-sonnet-5-6
 pi --provider vertex-anthropic --model claude-haiku-4-5@20251001
 pi --provider vertex-anthropic --model claude-fable-5
 pi --provider vertex-anthropic --model claude-fable-5-1
@@ -295,14 +299,18 @@ Model IDs are taken verbatim from [Anthropic's Vertex AI docs](https://platform.
 | Claude Opus 4.8 | `claude-opus-4-8` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 | Claude Opus 5 | `claude-opus-5` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 | Claude Opus 5.5 | `claude-opus-5-5` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
+| Claude Opus 5.6 | `claude-opus-5-6` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 | Claude Sonnet 4.6 | `claude-sonnet-4-6` | 1M | 128K | adaptive (effort) | clamped to `high` | ✅ |
 | Claude Sonnet 5 | `claude-sonnet-5` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 | Claude Haiku 4.5 | `claude-haiku-4-5@20251001` | 200K | 64K | extended (budget) | — | — |
 | Claude Fable 5 | `claude-fable-5` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 | Claude Fable 5.1 | `claude-fable-5-1` | 1M | 128K | adaptive (effort) | ✅ | ✅ |
 
 > **Vertex versioning.** `claude-opus-4-8` and `claude-fable-5` are listed in the Vertex Model Garden catalog with `versionId: default` (no dated `@YYYYMMDD` alias yet).
+
+> **Claude Opus 5.6 needs data sharing.** Vertex returns HTTP 403 for `claude-opus-5-6` until you [turn on data sharing](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#data-sharing) for it in your project, unless the project is approved for zero data retention.
 
 Cost, limits, thinking levels, compatibility flags, and prompt cache lifetimes follow pi's built-in Anthropic model list. `test/registry.test.ts` compares them and lists the deliberate differences for Vertex:
 
@@ -312,7 +320,7 @@ Cost, limits, thinking levels, compatibility flags, and prompt cache lifetimes f
 
 pi maps thinking levels automatically:
 
-- **Opus 4.7, Opus 4.8, Opus 5, Opus 5.5, Sonnet 5, Sonnet 5.5, Fable 5, Fable 5.1** (adaptive, with `xhigh`): `--thinking low|medium|high|xhigh|max` becomes the SDK's `effort` parameter directly.
+- **Opus 4.7, Opus 4.8, Opus 5, Opus 5.5, Opus 5.6, Sonnet 5, Sonnet 5.5, Sonnet 5.6, Fable 5, Fable 5.1** (adaptive, with `xhigh`): `--thinking low|medium|high|xhigh|max` becomes the SDK's `effort` parameter directly.
 - **Opus 4.6 and Sonnet 4.6** (adaptive, no `xhigh` slot): `low|medium|high|max` pass through; `xhigh` is clamped to `high` so Anthropic's API doesn't 400 the request. Matches upstream pi-ai's `mapThinkingLevelToEffort` fallback when a model's `thinkingLevelMap` lacks an `xhigh` entry.
 - **Haiku 4.5** (extended/budgeted thinking): pi thinking levels map to `thinkingBudgetTokens` using the same default budgets as pi's built-in Anthropic provider (`xhigh` uses the `high` budget) or your `settings.thinkingBudgets` overrides. See pi's [`thinkingBudgets` settings docs](https://github.com/earendil-works/pi-coding-agent/blob/main/docs/settings.md#thinkingbudgets) for the exact shape. The extension grows `max_tokens` (capped at the model maximum) to absorb the budget, as pi does, so `--max-tokens 4000 --thinking high` won't violate Anthropic's `budget_tokens < max_tokens` constraint.
 
